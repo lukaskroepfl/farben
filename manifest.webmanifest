@@ -1,0 +1,19 @@
+{
+  "name": "Farben lernen",
+  "short_name": "Farben",
+  "description": "Deutsche Farben raten",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#ffe4f1",
+  "theme_color": "#ec407a",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

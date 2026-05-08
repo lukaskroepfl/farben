@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Farben raten</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#ec407a">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Farben">
+<meta name="mobile-web-app-capable" content="yes">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    height: 100%; overflow: hidden;
+    font-family: "Comic Sans MS", "Chalkboard SE", -apple-system, sans-serif;
+    background: linear-gradient(135deg, #ffe4f1, #e0f2ff, #fff6d5);
+    background-size: 400% 400%;
+    animation: bgShift 12s ease infinite;
+  }
+  @keyframes bgShift {
+    0%,100% { background-position: 0% 50%; }
+    50%     { background-position: 100% 50%; }
+  }
+  body { display: flex; flex-direction: column; }
+
+  header {
+    padding: 10px 14px;
+    display: flex; align-items: center; justify-content: space-between;
+    background: rgba(255,255,255,0.7);
+    backdrop-filter: blur(8px);
+    box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+    z-index: 3;
+  }
+  h1 {
+    font-size: clamp(1rem, 4vw, 1.4rem);
+    background: linear-gradient(90deg, #e53935, #fb8c00, #fdd835, #43a047, #1e88e5, #8e24aa);
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: rainbow 3s linear infinite;
+  }
+  @keyframes rainbow { 0%{filter:hue-rotate(0)} 100%{filter:hue-rotate(360deg)} }
+  #score {
+    font-size: 1.2rem; font-weight: 800; color: #ff6b00;
+    background: #fff; padding: 6px 14px; border-radius: 999px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+    transition: transform 0.2s;
+  }
+
+  main {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    position: relative;
+  }
+
+  .stage {
+    width: 100%;
+    max-width: 600px;
+    aspect-ratio: 3 / 4;
+    max-height: 100%;
+    position: relative;
+    perspective: 1200px;
+  }
+
+  .card {
+    position: absolute;
+    inset: 0;
+    border-radius: 32px;
+    box-shadow:
+      inset 0 -10px 0 rgba(0,0,0,0.18),
+      0 12px 30px rgba(0,0,0,0.2);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+    cursor: pointer;
+    overflow: hidden;
+    transition: transform 0.45s cubic-bezier(.4,1.4,.5,1), opacity 0.35s;
+  }
+  .card.enter-right { transform: translateX(110%) rotate(8deg); opacity: 0; }
+  .card.enter-left  { transform: translateX(-110%) rotate(-8deg); opacity: 0; }
+  .card.exit-left   { transform: translateX(-110%) rotate(-8deg); opacity: 0; }
+  .card.exit-right  { transform: translateX(110%) rotate(8deg); opacity: 0; }
+
+  .card.pop { animation: pop 0.5s cubic-bezier(.34,1.56,.64,1); }
+  @keyframes pop {
+    0%,100% { transform: scale(1) rotate(0); }
+    30%     { transform: scale(1.04) rotate(-2deg); }
+    60%     { transform: scale(1.02) rotate(2deg); }
+  }
+
+  .qmark {
+    font-size: clamp(8rem, 30vw, 16rem);
+    font-weight: 900;
+    color: #fff;
+    text-shadow: 0 6px 16px rgba(0,0,0,0.35);
+    animation: bob 1.6s ease-in-out infinite;
+    transition: opacity 0.3s, transform 0.3s;
+  }
+  @keyframes bob {
+    0%,100% { transform: translateY(0) rotate(-3deg); }
+    50%     { transform: translateY(-12px) rotate(3deg); }
+  }
+  .emoji {
+    font-size: clamp(5rem, 22vw, 11rem);
+    filter: drop-shadow(0 4px 8px rgba(0,0,0,0.25));
+    animation: wiggle 2s ease-in-out infinite;
+    opacity: 0;
+    transform: scale(0.4);
+    transition: opacity 0.4s, transform 0.5s cubic-bezier(.34,1.56,.64,1);
+  }
+  @keyframes wiggle {
+    0%,100% { transform: rotate(-7deg) scale(1); }
+    50%     { transform: rotate(7deg) scale(1.05); }
+  }
+  .word {
+    font-size: clamp(2.5rem, 11vw, 5.5rem);
+    font-weight: 900;
+    color: #fff;
+    text-shadow: 0 4px 10px rgba(0,0,0,0.4);
+    letter-spacing: 2px;
+    opacity: 0;
+    transform: translateY(20px) scale(0.7);
+    transition: opacity 0.4s, transform 0.5s cubic-bezier(.34,1.56,.64,1);
+  }
+  .card.revealed .qmark { opacity: 0; transform: scale(0.3) rotate(180deg); position: absolute; }
+  .card.revealed .emoji,
+  .card.revealed .word {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotate(0);
+  }
+
+  .card.weiss .qmark, .card.weiss .word { color: #333; text-shadow: none; }
+  .card.gelb  .qmark, .card.gelb .word  { color: #5a4a00; text-shadow: none; }
+  .card.weiss { border: 4px dashed #ccc; }
+
+  .rot     { background: radial-gradient(circle at 30% 30%, #ff6b6b, #e53935); }
+  .blau    { background: radial-gradient(circle at 30% 30%, #64b5f6, #1e88e5); }
+  .gelb    { background: radial-gradient(circle at 30% 30%, #fff176, #fdd835); }
+  .gruen   { background: radial-gradient(circle at 30% 30%, #81c784, #43a047); }
+  .orange  { background: radial-gradient(circle at 30% 30%, #ffb74d, #fb8c00); }
+  .lila    { background: radial-gradient(circle at 30% 30%, #ba68c8, #8e24aa); }
+  .rosa    { background: radial-gradient(circle at 30% 30%, #f8bbd0, #ec407a); }
+  .braun   { background: radial-gradient(circle at 30% 30%, #a1887f, #6d4c41); }
+  .schwarz { background: radial-gradient(circle at 30% 30%, #555, #111); }
+  .weiss   { background: radial-gradient(circle at 30% 30%, #fff, #f0f0f0); }
+
+  .nav {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 64px; height: 64px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(255,255,255,0.9);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    font-size: 2rem;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    z-index: 4;
+    transition: transform 0.15s;
+  }
+  .nav:active { transform: translateY(-50%) scale(0.9); }
+  .nav.prev { left: 8px; }
+  .nav.next { right: 8px; }
+
+  .hint {
+    position: absolute;
+    bottom: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    color: rgba(255,255,255,0.85);
+    font-size: 1rem;
+    font-weight: 700;
+    text-shadow: 0 2px 6px rgba(0,0,0,0.3);
+    pointer-events: none;
+    animation: pulse 1.5s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%,100% { opacity: 0.6; transform: translateX(-50%) scale(1); }
+    50%     { opacity: 1;   transform: translateX(-50%) scale(1.06); }
+  }
+  .card.revealed .hint { display: none; }
+  .card.weiss .hint, .card.gelb .hint { color: rgba(0,0,0,0.55); text-shadow: none; }
+
+  #burst {
+    position: fixed; inset: 0; pointer-events: none; z-index: 5; overflow: hidden;
+  }
+  .confetti {
+    position: absolute;
+    width: 14px; height: 14px;
+    border-radius: 3px;
+    animation: fall 1.4s ease-out forwards;
+  }
+  @keyframes fall {
+    0%   { transform: translate(0,0) rotate(0); opacity: 1; }
+    100% { transform: translate(var(--dx), var(--dy)) rotate(var(--rot)); opacity: 0; }
+  }
+  .star {
+    position: absolute;
+    font-size: 2.4rem;
+    animation: rise 1.3s cubic-bezier(.2,.7,.3,1) forwards;
+  }
+  @keyframes rise {
+    0%   { transform: translate(0,0) scale(0.4) rotate(0); opacity: 1; }
+    100% { transform: translate(var(--dx), var(--dy)) scale(1.6) rotate(var(--rot)); opacity: 0; }
+  }
+  #bigCheer {
+    position: fixed; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    pointer-events: none; z-index: 6;
+    font-size: clamp(3rem, 16vw, 9rem);
+    font-weight: 900;
+    color: #ff6b00;
+    text-shadow: 0 4px 20px rgba(0,0,0,0.3);
+    opacity: 0;
+  }
+  #bigCheer.show { animation: cheer 1.6s ease-out forwards; }
+  @keyframes cheer {
+    0%   { opacity: 0; transform: scale(0.3) rotate(-20deg); }
+    30%  { opacity: 1; transform: scale(1.2) rotate(8deg); }
+    60%  { opacity: 1; transform: scale(1)   rotate(-4deg); }
+    100% { opacity: 0; transform: scale(1.5) rotate(0); }
+  }
+
+  .counter {
+    position: absolute;
+    bottom: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(255,255,255,0.85);
+    color: #555;
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    z-index: 2;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>🎨 Welche Farbe?</h1>
+  <div id="score">⭐ 0</div>
+</header>
+<main>
+  <button class="nav prev" id="prev" aria-label="zurück">◀</button>
+  <div class="stage" id="stage"></div>
+  <button class="nav next" id="next" aria-label="weiter">▶</button>
+  <div class="counter" id="counter"></div>
+</main>
+<div id="burst"></div>
+<div id="bigCheer"></div>
+
+<script>
+  const farbDefs = [
+    { name: "Rot",     cls: "rot",     emojis: ["🍓","🍎","🍅","❤️","🌹","🚒","🐞","🍒"] },
+    { name: "Blau",    cls: "blau",    emojis: ["🐳","🐬","🫐","💙","🌊","🐟","👖","🔵"] },
+    { name: "Gelb",    cls: "gelb",    emojis: ["🌟","🌻","🍌","🐤","🧀","☀️","🍋","🐝"] },
+    { name: "Grün",    cls: "gruen",   emojis: ["🐸","🥒","🌳","🥦","🍀","🐢","🌵","🥑"] },
+    { name: "Orange",  cls: "orange",  emojis: ["🦊","🍊","🥕","🎃","🐯","🏀","🦁"] },
+    { name: "Lila",    cls: "lila",    emojis: ["🍇","🍆","🟣","💜","🦄"] },
+    { name: "Rosa",    cls: "rosa",    emojis: ["🐷","🌸","🩷","🦩","🌷","🍑"] },
+    { name: "Braun",   cls: "braun",   emojis: ["🐻","🍫","🥔","🦔","🐴","🐶","🥐","🌰"] },
+    { name: "Schwarz", cls: "schwarz", emojis: ["🐈‍⬛","🦇","🐧","🕷️","⚫","🎩"] },
+    { name: "Weiß",    cls: "weiss",   emojis: ["🐑","❄️","☁️","🥚","🦢","🤍","⚪"] },
+  ];
+
+  const farben = farbDefs.flatMap(f =>
+    f.emojis.map(e => ({ name: f.name, cls: f.cls, emoji: e }))
+  );
+
+  const palette = {
+    rot: ["#e53935","#ff6b6b","#ffb3b3"],
+    blau: ["#1e88e5","#64b5f6","#bbdefb"],
+    gelb: ["#fdd835","#fff176","#fff9c4"],
+    gruen: ["#43a047","#81c784","#c8e6c9"],
+    orange: ["#fb8c00","#ffb74d","#ffe0b2"],
+    lila: ["#8e24aa","#ba68c8","#e1bee7"],
+    rosa: ["#ec407a","#f8bbd0","#fce4ec"],
+    braun: ["#6d4c41","#a1887f","#d7ccc8"],
+    schwarz: ["#111","#333","#666"],
+    weiss: ["#bbb","#ddd","#999"],
+  };
+
+  function shuffle(a) {
+    const arr = a.slice();
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    for (let i = 1; i < arr.length; i++) {
+      if (arr[i].cls === arr[i - 1].cls) {
+        for (let j = i + 1; j < arr.length; j++) {
+          if (arr[j].cls !== arr[i - 1].cls && (j + 1 >= arr.length || arr[j + 1].cls !== arr[i].cls)) {
+            [arr[i], arr[j]] = [arr[j], arr[i]];
+            break;
+          }
+        }
+      }
+    }
+    return arr;
+  }
+
+  let order = shuffle(farben);
+  let index = 0;
+  let score = 0;
+  let revealed = false;
+  let animating = false;
+
+  const stage = document.getElementById("stage");
+  const scoreEl = document.getElementById("score");
+  const counterEl = document.getElementById("counter");
+
+  function updateCounter() {
+    counterEl.textContent = (index + 1) + " / " + order.length;
+  }
+
+  function makeCard(f) {
+    const card = document.createElement("div");
+    card.className = "card " + f.cls;
+    card.innerHTML = `
+      <div class="qmark">?</div>
+      <div class="emoji">${f.emoji}</div>
+      <div class="word">${f.name}</div>
+      <div class="hint">👆 Tipp die Karte!</div>
+    `;
+    card.addEventListener("click", () => onTapCard(card, f));
+    return card;
+  }
+
+  let currentCard = null;
+  function showCard(direction = "right") {
+    if (animating) return;
+    animating = true;
+    const f = order[index];
+    const newCard = makeCard(f);
+    newCard.classList.add(direction === "right" ? "enter-right" : "enter-left");
+    stage.appendChild(newCard);
+
+    if (currentCard) {
+      const old = currentCard;
+      old.classList.add(direction === "right" ? "exit-left" : "exit-right");
+      setTimeout(() => old.remove(), 450);
+    }
+
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        newCard.classList.remove("enter-right", "enter-left");
+      });
+    });
+
+    currentCard = newCard;
+    revealed = false;
+    updateCounter();
+    setTimeout(() => animating = false, 450);
+  }
+
+  function onTapCard(card, f) {
+    if (animating) return;
+    if (!revealed) {
+      revealed = true;
+      card.classList.add("revealed", "pop");
+      setTimeout(() => card.classList.remove("pop"), 500);
+      ding(440 + Math.random() * 440);
+      confetti(card, f.cls);
+      sparkles(card);
+      score++;
+      scoreEl.textContent = "⭐ " + score;
+      scoreEl.style.transform = "scale(1.3)";
+      setTimeout(() => scoreEl.style.transform = "scale(1)", 200);
+      if (score % 5 === 0) setTimeout(bigCheer, 250);
+    } else {
+      next();
+    }
+  }
+
+  function next() {
+    index = (index + 1) % order.length;
+    if (index === 0) order = shuffle(order);
+    showCard("right");
+  }
+  function prev() {
+    index = (index - 1 + order.length) % order.length;
+    showCard("left");
+  }
+
+  document.getElementById("next").addEventListener("click", next);
+  document.getElementById("prev").addEventListener("click", prev);
+
+  let touchStartX = null;
+  stage.addEventListener("touchstart", e => { touchStartX = e.touches[0].clientX; });
+  stage.addEventListener("touchend", e => {
+    if (touchStartX === null) return;
+    const dx = e.changedTouches[0].clientX - touchStartX;
+    if (Math.abs(dx) > 60) (dx < 0 ? next() : prev());
+    touchStartX = null;
+  });
+
+  document.addEventListener("keydown", e => {
+    if (e.key === "ArrowRight") next();
+    if (e.key === "ArrowLeft") prev();
+    if (e.key === " " || e.key === "Enter") currentCard && currentCard.click();
+  });
+
+  let audioCtx = null;
+  function ding(freq = 660) {
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = "sine";
+      o.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      o.frequency.exponentialRampToValueAtTime(freq * 1.6, audioCtx.currentTime + 0.18);
+      g.gain.setValueAtTime(0.18, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.4);
+      o.connect(g).connect(audioCtx.destination);
+      o.start();
+      o.stop(audioCtx.currentTime + 0.4);
+    } catch (e) {}
+  }
+
+  function confetti(card, cls) {
+    const rect = card.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const colors = palette[cls] || ["#fdd835"];
+    const burst = document.getElementById("burst");
+    for (let i = 0; i < 30; i++) {
+      const c = document.createElement("div");
+      c.className = "confetti";
+      c.style.background = colors[i % colors.length];
+      c.style.left = cx + "px";
+      c.style.top = cy + "px";
+      const angle = Math.random() * Math.PI * 2;
+      const dist = 150 + Math.random() * 250;
+      c.style.setProperty("--dx", Math.cos(angle) * dist + "px");
+      c.style.setProperty("--dy", Math.sin(angle) * dist + 250 + "px");
+      c.style.setProperty("--rot", (Math.random() * 720 - 360) + "deg");
+      burst.appendChild(c);
+      setTimeout(() => c.remove(), 1500);
+    }
+  }
+
+  function sparkles(card) {
+    const rect = card.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const emojis = ["⭐","✨","🌟","💫","🎉","🎊"];
+    const burst = document.getElementById("burst");
+    for (let i = 0; i < 8; i++) {
+      const s = document.createElement("div");
+      s.className = "star";
+      s.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+      s.style.left = cx + "px";
+      s.style.top = cy + "px";
+      const angle = Math.random() * Math.PI * 2;
+      const dist = 120 + Math.random() * 120;
+      s.style.setProperty("--dx", Math.cos(angle) * dist + "px");
+      s.style.setProperty("--dy", Math.sin(angle) * dist + "px");
+      s.style.setProperty("--rot", (Math.random() * 360) + "deg");
+      burst.appendChild(s);
+      setTimeout(() => s.remove(), 1400);
+    }
+  }
+
+  const cheers = ["Super! 🎉", "Bravo! 🌈", "Juhu! ✨", "Toll! 🎊", "Klasse! ⭐", "Wow! 💫"];
+  function bigCheer() {
+    const el = document.getElementById("bigCheer");
+    el.textContent = cheers[Math.floor(Math.random() * cheers.length)];
+    el.classList.remove("show");
+    void el.offsetWidth;
+    el.classList.add("show");
+    ding(880);
+    setTimeout(() => ding(1100), 150);
+    setTimeout(() => ding(1320), 300);
+    const burst = document.getElementById("burst");
+    const colors = ["#e53935","#fb8c00","#fdd835","#43a047","#1e88e5","#8e24aa","#ec407a"];
+    for (let i = 0; i < 80; i++) {
+      const c = document.createElement("div");
+      c.className = "confetti";
+      c.style.background = colors[i % colors.length];
+      c.style.left = (Math.random() * window.innerWidth) + "px";
+      c.style.top = "-20px";
+      c.style.setProperty("--dx", (Math.random() * 200 - 100) + "px");
+      c.style.setProperty("--dy", (window.innerHeight + 40) + "px");
+      c.style.setProperty("--rot", (Math.random() * 720) + "deg");
+      burst.appendChild(c);
+      setTimeout(() => c.remove(), 1500);
+    }
+  }
+
+  document.addEventListener("gesturestart", e => e.preventDefault());
+  document.addEventListener("dblclick", e => e.preventDefault());
+
+  showCard("right");
+
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("sw.js").catch(() => {});
+    });
+  }
+</script>
+</body>
+</html>
